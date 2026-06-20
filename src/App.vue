@@ -181,6 +181,7 @@ const popupText = ref('');
 const showLeadIndicator = ref(true);
 const showLevelUp = ref(false);
 const hitsForNextLevel = 5;
+const bulletSpeed = 1400;
 const gunX = computed(() => containerWidth.value / 2);
 const gunY = computed(() => containerHeight.value - 100);
 const gunAngle = computed(() => {
@@ -196,13 +197,16 @@ const accuracy = computed(() => {
  return Math.round((hits.value / shots.value) * 100);
 });
 const predictedOffset = computed(() => {
- const bulletTravelTime = 0.12;
- const offset = targetSpeed.value * 60 * bulletTravelTime * direction.value;
+ const dx = targetX.value - gunX.value;
+ const dy = trackY.value - gunY.value;
+ const distance = Math.sqrt(dx * dx + dy * dy);
+ const flyTime = distance / bulletSpeed;
+ const offset = targetSpeed.value * 60 * flyTime * direction.value;
  return offset;
 });
 const leadIndicatorStyle = computed(() => {
  const distance = Math.abs(crosshairX.value - targetX.value);
- if (distance > 400)
+ if (distance > 500)
  return { display: 'none' };
  return {
  transform: `translate(${predictedOffset.value}px, -120px)`
@@ -249,9 +253,15 @@ const onShoot = (e) => {
  checkHit(shootX, shootY);
 };
 const checkHit = (shootX, shootY) => {
- const dx = shootX - targetX.value;
- const dy = shootY - trackY.value;
- const distance = Math.sqrt(dx * dx + dy * dy);
+ const dx = shootX - gunX.value;
+ const dy = shootY - gunY.value;
+ const bulletDistance = Math.sqrt(dx * dx + dy * dy);
+ const flyTime = bulletDistance / bulletSpeed;
+ const predictedTargetX = targetX.value + targetSpeed.value * 60 * flyTime * direction.value;
+ const predictedTargetY = trackY.value;
+ const hitDx = shootX - predictedTargetX;
+ const hitDy = shootY - predictedTargetY;
+ const distance = Math.sqrt(hitDx * hitDx + hitDy * hitDy);
  let ring = 0;
  if (distance <= targetRadius * 0.1)
  ring = 10;
@@ -375,6 +385,7 @@ const resetGameState = () => {
  targetSpeed.value = 2.5;
  targetX.value = 200;
  direction.value = 1;
+ lastTime = 0;
  bulletHoles.splice(0, bulletHoles.length);
 };
 const resetGame = () => {
