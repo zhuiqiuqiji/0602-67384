@@ -1,417 +1,428 @@
 <template>
-  <div class="game-container" ref="gameContainer" @mousemove="onMouseMove" @click="onShoot">
-    <div class="sky"></div>
-    <div class="ground"></div>
-
-    <div class="range-info">
-      <h1 class="game-title">射击移动靶训练</h1>
-      <div class="stats">
-        <div class="stat-item">
-          <span class="stat-label">得分</span>
-          <span class="stat-value score">{{ score }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">命中</span>
-          <span class="stat-value">{{ hits }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">射击</span>
-          <span class="stat-value">{{ shots }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">命中率</span>
-          <span class="stat-value">{{ accuracy }}%</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">关卡</span>
-          <span class="stat-value level">{{ level }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">剩余弹夹</span>
-          <span class="stat-value ammo">{{ ammo }} / {{ maxAmmo }}</span>
-        </div>
+  <div class="game-app" :class="scene?.lightingClass">
+    <div v-if="s.screen === 'menu'" class="screen menu-screen">
+      <div class="menu-bg">
+        <div class="menu-stars"></div>
+        <div class="menu-crosshair-bg"></div>
       </div>
-    </div>
-
-    <div class="track-container">
-      <div class="track" :style="{ top: trackY + 'px' }">
-        <div class="track-line"></div>
-        <div class="track-line-shadow"></div>
-      </div>
-
-      <div
-        class="target-wrapper"
-        :style="{
-          left: targetX + 'px',
-          top: trackY + 'px',
-          transform: 'translate(-50%, -50%)'
-        }"
-      >
-        <div class="target" :class="{ hit: isTargetHit, 'hit-flash': showHitFlash }">
-          <div class="ring ring-10"></div>
-          <div class="ring ring-9"></div>
-          <div class="ring ring-8"></div>
-          <div class="ring ring-7"></div>
-          <div class="ring ring-6"></div>
-          <div class="ring ring-5"></div>
-          <div class="bullseye"></div>
-          <div class="target-label">{{ direction > 0 ? '→' : '←' }}</div>
+      <div class="menu-content">
+        <div class="menu-header">
+          <div class="menu-icon">🎯</div>
+          <h1 class="menu-title">射击移动靶</h1>
+          <p class="menu-subtitle">SHOOTING RANGE</p>
         </div>
-        <div class="target-stand"></div>
+
+        <div class="menu-section">
+          <h3 class="section-title">选择模式</h3>
+          <div class="mode-cards">
+            <div
+              v-for="m in gameModes"
+              :key="m.id"
+              class="mode-card"
+              :class="{ active: s.selectedMode === m.id }"
+              @click="selectMode(m.id)"
+            >
+              <div class="mode-icon">{{ m.icon }}</div>
+              <div class="mode-name">{{ m.name }}</div>
+              <div class="mode-desc">{{ m.description }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="menu-section">
+          <h3 class="section-title">选择武器 <span class="key-hint">(1-4)</span></h3>
+          <div class="weapon-cards">
+            <div
+              v-for="w in weapons"
+              :key="w.id"
+              class="weapon-card"
+              :class="{ active: s.selectedWeapon === w.id }"
+              @click="selectWeapon(w.id)"
+            >
+              <div class="weapon-icon">{{ w.icon }}</div>
+              <div class="weapon-name">{{ w.name }}</div>
+              <div class="weapon-stats-grid">
+                <div class="ws-item"><span class="ws-label">精准</span><div class="ws-bar"><div class="ws-fill" :style="{ width: w.accuracy * 100 + '%' }"></div></div></div>
+                <div class="ws-item"><span class="ws-label">射速</span><div class="ws-bar"><div class="ws-fill fire-rate" :style="{ width: Math.min(100, (500 / w.fireRate) * 100) + '%' }"></div></div></div>
+                <div class="ws-item"><span class="ws-label">弹夹</span><div class="ws-bar"><div class="ws-fill ammo-fill" :style="{ width: (w.magazineSize / 30) * 100 + '%' }"></div></div></div>
+                <div class="ws-item"><span class="ws-label">威力</span><div class="ws-bar"><div class="ws-fill damage-fill" :style="{ width: w.damage * 50 + '%' }"></div></div></div>
+              </div>
+              <div class="weapon-desc">{{ w.description }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="menu-section">
+          <h3 class="section-title">选择靶场</h3>
+          <div class="scene-cards">
+            <div
+              v-for="sc in scenes"
+              :key="sc.id"
+              class="scene-card"
+              :class="{ active: s.selectedScene === sc.id }"
+              @click="selectScene(sc.id)"
+            >
+              <div class="scene-icon">{{ sc.icon }}</div>
+              <div class="scene-name">{{ sc.name }}</div>
+              <div class="scene-desc">{{ sc.description }}</div>
+              <div class="scene-preview" :style="{ background: sc.bgGradient }"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="menu-section" v-if="s.selectedMode === 'training'">
+          <h3 class="section-title">移动模式</h3>
+          <div class="pattern-cards">
+            <div
+              v-for="p in patterns"
+              :key="p.id"
+              class="pattern-card"
+              :class="{ active: s.selectedPattern === p.id }"
+              @click="selectPattern(p.id)"
+            >
+              <div class="pattern-icon" :style="{ color: p.color }">{{ p.icon }}</div>
+              <div class="pattern-name">{{ p.name }}</div>
+              <div class="pattern-desc">{{ p.description }}</div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn-start-game" @click="startGame">
+          <span class="btn-icon">▶</span> 开始射击
+        </button>
       </div>
     </div>
 
     <div
-      class="crosshair-wrapper"
-      :style="{
-        left: crosshairX + 'px',
-        top: crosshairY + 'px',
-        transform: 'translate(-50%, -50%)'
-      }"
+      v-else-if="s.screen === 'playing'"
+      class="screen play-screen"
+      ref="gameContainer"
+      @mousemove="onMouseMove($event, $refs.gameContainer)"
+      @mousedown="onMouseDown($event, $refs.gameContainer)"
+      @mouseup="onMouseUp"
+      @contextmenu.prevent
     >
-      <div class="crosshair" :class="{ shooting: isShooting }">
-        <div class="crosshair-h"></div>
-        <div class="crosshair-v"></div>
-        <div class="crosshair-circle"></div>
-        <div class="crosshair-dot"></div>
-        <div class="crosshair-tick top"></div>
-        <div class="crosshair-tick bottom"></div>
-        <div class="crosshair-tick left"></div>
-        <div class="crosshair-tick right"></div>
+      <div class="game-bg" :style="bgStyle">
+        <div class="sky" :style="skyStyle"></div>
+        <div class="ground" :style="groundStyle"></div>
+        <div class="scene-overlay" :style="{ opacity: scene?.overlayOpacity || 0 }"></div>
       </div>
-      <div class="lead-indicator" v-if="showLeadIndicator" :style="leadIndicatorStyle">
-        <div class="lead-arrow"></div>
-        <span class="lead-text">↑ 提前量</span>
-      </div>
-    </div>
 
-    <div class="gun-container" :style="{ left: gunX + 'px', top: gunY + 'px' }">
-      <div class="gun" :style="{ transform: 'rotate(' + gunAngle + 'deg)' }">
-        <div class="gun-body"></div>
-        <div class="gun-barrel"></div>
-        <div class="gun-sight"></div>
-        <div class="gun-handle"></div>
-        <div class="muzzle-flash" :class="{ active: showMuzzleFlash }"></div>
+      <div class="wind-indicator" v-if="scene?.windEffect > 0">
+        <span class="wind-label">风力</span>
+        <span class="wind-arrow" :style="{ transform: 'scaleX(' + (s.windOffset > 0 ? 1 : -1) + ')' }">→</span>
+        <span class="wind-value">{{ Math.abs(s.windOffset).toFixed(1) }}</span>
       </div>
-    </div>
 
-    <div class="bullet-holes">
+      <div class="track-container">
+        <div v-for="(t, idx) in s.targets" :key="t.id" class="target-track" :style="{ top: t.trackY + 'px' }">
+          <div class="track-line"></div>
+          <div class="track-line-shadow"></div>
+        </div>
+
+        <div
+          v-for="(t, idx) in s.targets"
+          :key="'tw-' + t.id"
+          class="target-wrapper"
+          :style="{
+            left: t.x + 'px',
+            top: t.y + 'px',
+            transform: 'translate(-50%, -50%)',
+            opacity: t.opacity
+          }"
+        >
+          <div class="target" :class="{ hit: t.isHit, 'hit-flash': t.hitFlash > 0 }" :style="targetSizeStyle(t)">
+            <div class="ring ring-5"></div>
+            <div class="ring ring-6"></div>
+            <div class="ring ring-7"></div>
+            <div class="ring ring-8"></div>
+            <div class="ring ring-9"></div>
+            <div class="ring ring-10"></div>
+            <div class="bullseye"></div>
+            <div class="target-pattern-badge" :style="{ background: patternColor(t.pattern) }">
+              {{ patternIcon(t.pattern) }}
+            </div>
+          </div>
+          <div class="target-stand"></div>
+          <div v-if="s.showTrajectory" class="trajectory-arc" :style="trajectoryStyle(t, idx)"></div>
+        </div>
+      </div>
+
       <div
-        v-for="hole in bulletHoles"
-        :key="hole.id"
-        class="bullet-hole"
+        class="crosshair-wrapper"
         :style="{
-          left: hole.x + 'px',
-          top: hole.y + 'px',
+          left: s.crosshairX + 'px',
+          top: s.crosshairY + 'px',
           transform: 'translate(-50%, -50%)'
         }"
       >
-        <div class="hole-mark" :class="'ring-' + hole.ring"></div>
-        <div class="hole-score" v-if="hole.ring > 0">+{{ hole.ring }}</div>
+        <div class="crosshair" :class="{ shooting: s.isShooting, [s.selectedWeapon]: true }">
+          <div class="crosshair-h"></div>
+          <div class="crosshair-v"></div>
+          <div class="crosshair-circle" :style="crosshairCircleStyle"></div>
+          <div class="crosshair-dot"></div>
+        </div>
+        <div v-if="s.selectedMode !== 'competition'" class="lead-indicator" :style="leadStyle">
+          <div class="lead-arrow"></div>
+          <span class="lead-text">提前量</span>
+        </div>
+      </div>
+
+      <div class="gun-container" :style="{ left: gunX + 'px', top: gunY + 'px' }">
+        <div class="gun" :class="s.selectedWeapon" :style="{ transform: 'rotate(' + gunAngle + 'deg)' }">
+          <div class="gun-body"></div>
+          <div class="gun-barrel"></div>
+          <div class="gun-sight"></div>
+          <div class="gun-handle"></div>
+          <div class="gun-stock" v-if="s.selectedWeapon === 'rifle' || s.selectedWeapon === 'sniper'"></div>
+          <div class="gun-pump" v-if="s.selectedWeapon === 'shotgun'"></div>
+          <div class="muzzle-flash" :class="{ active: s.showMuzzleFlash }"></div>
+        </div>
+      </div>
+
+      <div class="breath-bar" v-if="s.gameActive">
+        <div class="breath-label">屏息 [Shift]</div>
+        <div class="breath-track">
+          <div class="breath-fill" :style="{ width: s.breathSteadiness * 100 + '%', background: breathBarColor }"></div>
+          <div class="breath-fatigue" :style="{ width: s.fatigueLevel * 100 + '%' }"></div>
+        </div>
+      </div>
+
+      <div class="hud">
+        <div class="hud-top">
+          <div class="hud-score">
+            <span class="hud-label">得分</span>
+            <span class="hud-val score-val">{{ s.score }}</span>
+          </div>
+          <div class="hud-stats">
+            <span>命中 <b>{{ s.hits }}</b></span>
+            <span>射击 <b>{{ s.shots }}</b></span>
+            <span>命中率 <b>{{ accuracy }}%</b></span>
+            <span>关卡 <b class="level-val">{{ s.level }}</b></span>
+          </div>
+          <div class="hud-weapon">
+            <span class="weapon-badge">{{ weapon?.icon }} {{ weapon?.name }}</span>
+          </div>
+        </div>
+        <div class="hud-bottom">
+          <div class="ammo-display">
+            <div class="ammo-count">{{ s.ammo }}</div>
+            <div class="ammo-max">/ {{ maxAmmo }}</div>
+            <div class="ammo-bar"><div class="ammo-fill" :style="{ width: (s.ammo / maxAmmo * 100) + '%' }"></div></div>
+          </div>
+          <div class="match-timer" v-if="s.selectedMode === 'competition' && s.matchStarted">
+            <div class="timer-val" :class="{ urgent: s.matchTimer <= 10 }">{{ Math.ceil(s.matchTimer) }}</div>
+            <div class="timer-label">剩余时间</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ai-panel" v-if="s.selectedMode === 'competition' && s.aiPlayers.length > 0">
+        <div class="ai-title">对手</div>
+        <div v-for="ai in s.aiPlayers" :key="ai.name" class="ai-row">
+          <div class="ai-dot" :style="{ background: ai.color }"></div>
+          <span class="ai-name">{{ ai.name }}</span>
+          <span class="ai-score">{{ ai.score }}</span>
+          <span class="ai-acc">{{ ai.shots > 0 ? Math.round(ai.hits / ai.shots * 100) : 0 }}%</span>
+        </div>
+      </div>
+
+      <div class="bullet-holes">
+        <div
+          v-for="hole in s.bulletHoles"
+          :key="hole.id"
+          class="bullet-hole"
+          :style="{ left: hole.x + 'px', top: hole.y + 'px', transform: 'translate(-50%,-50%)' }"
+        >
+          <div class="hole-mark" :class="'ring-' + hole.ring"></div>
+        </div>
+      </div>
+
+      <div
+        v-for="popup in s.hitPopups"
+        :key="popup.id"
+        class="hit-popup"
+        :style="{ left: popup.x + 'px', top: popup.y + 'px' }"
+      >
+        <span class="popup-text" :class="popup.cls">{{ popup.text }}</span>
+      </div>
+
+      <div class="reload-overlay" v-if="s.isReloading">
+        <div class="reload-box">
+          <div class="reload-text">换弹中...</div>
+          <div class="reload-progress"><div class="reload-bar" :style="{ width: s.reloadProgress + '%' }"></div></div>
+        </div>
+      </div>
+
+      <div class="matchmaking-overlay" v-if="s.matchmaking">
+        <div class="mm-box">
+          <div class="mm-spinner"></div>
+          <div class="mm-text">正在匹配对手...</div>
+        </div>
+      </div>
+
+      <div class="countdown-overlay" v-if="s.matchCountdownActive">
+        <div class="countdown-num">{{ s.matchCountdown }}</div>
+      </div>
+
+      <div class="game-controls">
+        <button class="btn ctrl-btn" @click.stop="togglePause">{{ s.isPaused ? '继续' : '暂停' }}</button>
+        <button class="btn ctrl-btn" @click.stop="startReload" :disabled="s.isReloading || s.ammo === maxAmmo">换弹 R</button>
+        <button class="btn ctrl-btn btn-exit" @click.stop="goToMenu">退出</button>
+      </div>
+
+      <div class="tips" v-if="s.selectedMode === 'training'">
+        <div class="tip-item">📐 轨迹预测已开启</div>
+        <div class="tip-item">🎯 按提前量指示器瞄准靶子前方</div>
+        <div class="tip-item">🫁 按住 Shift 屏息稳定瞄准</div>
+        <div class="tip-item">🔄 R 键换弹</div>
+      </div>
+
+      <div class="level-up-notice" v-if="s.showLevelUp">
+        <div class="level-up-content">
+          <div class="level-up-title">关卡提升!</div>
+          <div class="level-up-desc">靶子速度加快 - 第 {{ s.level }} 关</div>
+        </div>
+      </div>
+
+      <div class="pause-overlay" v-if="s.isPaused">
+        <div class="pause-box">
+          <div class="pause-title">已暂停</div>
+          <div class="pause-hint">按 ESC 或点击继续</div>
+          <button class="btn ctrl-btn" @click.stop="togglePause">继续</button>
+        </div>
       </div>
     </div>
 
-    <div class="hit-popup" v-if="showHitPopup" :style="{ left: popupX + 'px', top: popupY + 'px' }">
-      <span class="popup-text" :class="'popup-' + popupRing">{{ popupText }}</span>
-    </div>
-
-    <div class="reload-overlay" v-if="isReloading">
-      <div class="reload-box">
-        <div class="reload-text">换弹中...</div>
-        <div class="reload-progress"><div class="reload-bar" :style="{ width: reloadProgress + '%' }"></div></div>
-      </div>
-    </div>
-
-    <div class="game-controls">
-      <button v-if="!gameStarted" class="btn btn-start" @click.stop="startGame">开始训练</button>
-      <button v-else-if="isPaused" class="btn btn-resume" @click.stop="togglePause">继续</button>
-      <button v-else class="btn btn-pause" @click.stop="togglePause">暂停</button>
-      <button class="btn btn-reload" @click.stop="reload" :disabled="isReloading || ammo === maxAmmo">换弹 (R)</button>
-      <button class="btn btn-reset" @click.stop="resetGame">重置</button>
-    </div>
-
-    <div class="instructions">
-      <div class="instruction-item">🎯 鼠标跟随瞄准</div>
-      <div class="instruction-item">🔫 点击射击</div>
-      <div class="instruction-item">📐 计算提前量：移动靶子需预判其位置</div>
-      <div class="instruction-item">🔄 R键换弹</div>
-    </div>
-
-    <div class="level-up-notice" v-if="showLevelUp">
-      <div class="level-up-content">
-        <div class="level-up-title">关卡提升!</div>
-        <div class="level-up-desc">靶子速度加快 - 第 {{ level }} 关</div>
+    <div v-else-if="s.screen === 'results'" class="screen results-screen">
+      <div class="results-bg"></div>
+      <div class="results-content">
+        <h2 class="results-title">🏆 比赛结束</h2>
+        <div class="results-rank" v-if="s.matchResults">
+          <div class="rank-badge" :class="'rank-' + s.matchResults.playerRank">
+            #{{ s.matchResults.playerRank }}
+          </div>
+          <div class="rank-label">你的排名</div>
+        </div>
+        <div class="results-table" v-if="s.matchResults">
+          <div class="rt-header">
+            <span>排名</span><span>选手</span><span>得分</span><span>命中率</span>
+          </div>
+          <div
+            v-for="r in s.matchResults.results"
+            :key="r.name"
+            class="rt-row"
+            :class="{ 'is-player': r.isPlayer }"
+          >
+            <span class="rt-rank">{{ r.rank }}</span>
+            <span class="rt-name">
+              <span class="rt-dot" :style="{ background: r.color }"></span>
+              {{ r.name }}
+            </span>
+            <span class="rt-score">{{ r.score }}</span>
+            <span class="rt-acc">{{ r.accuracy }}%</span>
+          </div>
+        </div>
+        <div class="results-actions">
+          <button class="btn btn-replay" @click="startGame">再来一局</button>
+          <button class="btn btn-menu" @click="goToMenu">返回菜单</button>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
-<script setup>import { ref, reactive, computed, onMounted, onUnmounted } from 'vue';
-const gameContainer = ref(null);
-const score = ref(0);
-const hits = ref(0);
-const shots = ref(0);
-const level = ref(1);
-const ammo = ref(10);
-const maxAmmo = ref(10);
-const isReloading = ref(false);
-const reloadProgress = ref(0);
-const gameStarted = ref(false);
-const isPaused = ref(false);
-const containerWidth = ref(1200);
-const containerHeight = ref(700);
-const trackY = ref(280);
-const targetX = ref(200);
-const targetY = ref(280);
-const targetRadius = 80;
-const targetSpeed = ref(2.5);
-const direction = ref(1);
-const isTargetHit = ref(false);
-const showHitFlash = ref(false);
-const crosshairX = ref(600);
-const crosshairY = ref(350);
-const isShooting = ref(false);
-const showMuzzleFlash = ref(false);
-const bulletHoles = reactive([]);
-const showHitPopup = ref(false);
-const popupX = ref(0);
-const popupY = ref(0);
-const popupRing = ref(0);
-const popupText = ref('');
-const showLeadIndicator = ref(true);
-const showLevelUp = ref(false);
-const hitsForNextLevel = 5;
-const bulletSpeed = 1400;
-const gunX = computed(() => containerWidth.value / 2);
-const gunY = computed(() => containerHeight.value - 100);
-const gunAngle = computed(() => {
- const dx = crosshairX.value - gunX.value;
- const dy = crosshairY.value - gunY.value;
- let angle = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
- angle = Math.max(-45, Math.min(45, angle));
- return angle;
-});
-const accuracy = computed(() => {
- if (shots.value === 0)
- return 0;
- return Math.round((hits.value / shots.value) * 100);
-});
-const predictedOffset = computed(() => {
- const dx = targetX.value - gunX.value;
- const dy = trackY.value - gunY.value;
- const distance = Math.sqrt(dx * dx + dy * dy);
- const flyTime = distance / bulletSpeed;
- const offset = targetSpeed.value * 60 * flyTime * direction.value;
- return offset;
-});
-const leadIndicatorStyle = computed(() => {
- const distance = Math.abs(crosshairX.value - targetX.value);
- if (distance > 500)
- return { display: 'none' };
- return {
- transform: `translate(${predictedOffset.value}px, -120px)`
- };
-});
-let animationId = null;
-let lastTime = 0;
-let holeIdCounter = 0;
-const updateContainerSize = () => {
- if (gameContainer.value) {
- const rect = gameContainer.value.getBoundingClientRect();
- containerWidth.value = rect.width;
- containerHeight.value = rect.height;
- trackY.value = Math.round(containerHeight.value * 0.4);
- }
-};
-const onMouseMove = (e) => {
- if (!gameStarted.value || isPaused.value)
- return;
- const rect = gameContainer.value.getBoundingClientRect();
- crosshairX.value = e.clientX - rect.left;
- crosshairY.value = e.clientY - rect.top;
-};
-const onShoot = (e) => {
- if (!gameStarted.value || isPaused.value)
- return;
- if (isReloading.value)
- return;
- if (ammo.value <= 0) {
- reload();
- return;
- }
- shots.value++;
- ammo.value--;
- isShooting.value = true;
- showMuzzleFlash.value = true;
- setTimeout(() => {
- isShooting.value = false;
- showMuzzleFlash.value = false;
- }, 100);
- const rect = gameContainer.value.getBoundingClientRect();
- const shootX = e.clientX - rect.left;
- const shootY = e.clientY - rect.top;
- checkHit(shootX, shootY);
-};
-const checkHit = (shootX, shootY) => {
- const dx = shootX - gunX.value;
- const dy = shootY - gunY.value;
- const bulletDistance = Math.sqrt(dx * dx + dy * dy);
- const flyTime = bulletDistance / bulletSpeed;
- const predictedTargetX = targetX.value + targetSpeed.value * 60 * flyTime * direction.value;
- const predictedTargetY = trackY.value;
- const hitDx = shootX - predictedTargetX;
- const hitDy = shootY - predictedTargetY;
- const distance = Math.sqrt(hitDx * hitDx + hitDy * hitDy);
- let ring = 0;
- if (distance <= targetRadius * 0.1)
- ring = 10;
- else if (distance <= targetRadius * 0.25)
- ring = 9;
- else if (distance <= targetRadius * 0.4)
- ring = 8;
- else if (distance <= targetRadius * 0.55)
- ring = 7;
- else if (distance <= targetRadius * 0.7)
- ring = 6;
- else if (distance <= targetRadius * 0.85)
- ring = 5;
- else if (distance <= targetRadius)
- ring = 1;
- if (ring > 0) {
- hits.value++;
- score.value += ring;
- isTargetHit.value = true;
- showHitFlash.value = true;
- setTimeout(() => {
- isTargetHit.value = false;
- showHitFlash.value = false;
- }, 200);
- showHitPopup.value = true;
- popupX.value = shootX;
- popupY.value = shootY - 60;
- popupRing.value = ring;
- if (ring === 10)
- popupText.value = '完美! +10';
- else if (ring >= 8)
- popupText.value = `优秀! +${ring}`;
- else if (ring >= 6)
- popupText.value = `良好! +${ring}`;
- else if (ring >= 5)
- popupText.value = `命中! +${ring}`;
- else
- popupText.value = `擦边! +${ring}`;
- setTimeout(() => {
- showHitPopup.value = false;
- }, 800);
- if (hits.value > 0 && hits.value % hitsForNextLevel === 0) {
- levelUp();
- }
- }
- const hole = {
- id: holeIdCounter++,
- x: shootX,
- y: shootY,
- ring: ring
- };
- bulletHoles.push(hole);
- setTimeout(() => {
- const idx = bulletHoles.findIndex(h => h.id === hole.id);
- if (idx > -1)
- bulletHoles.splice(idx, 1);
- }, 4000);
-};
-const levelUp = () => {
- level.value++;
- targetSpeed.value = Math.min(targetSpeed.value + 0.6, 10);
- showLevelUp.value = true;
- setTimeout(() => {
- showLevelUp.value = false;
- }, 2000);
-};
-const gameLoop = (time) => {
- if (!lastTime)
- lastTime = time;
- const delta = (time - lastTime) / 16.67;
- lastTime = time;
- if (gameStarted.value && !isPaused.value) {
- targetX.value += targetSpeed.value * direction.value * delta;
- if (targetX.value >= containerWidth.value - targetRadius - 40) {
- targetX.value = containerWidth.value - targetRadius - 40;
- direction.value = -1;
- }
- else if (targetX.value <= targetRadius + 40) {
- targetX.value = targetRadius + 40;
- direction.value = 1;
- }
- targetY.value = trackY.value + Math.sin(time / 500) * 8;
- }
- animationId = requestAnimationFrame(gameLoop);
-};
-const reload = () => {
- if (isReloading.value || ammo.value === maxAmmo.value)
- return;
- isReloading.value = true;
- reloadProgress.value = 0;
- const startTime = performance.now();
- const reloadDuration = 1500;
- const animateReload = (now) => {
- const elapsed = now - startTime;
- reloadProgress.value = Math.min((elapsed / reloadDuration) * 100, 100);
- if (elapsed < reloadDuration) {
- requestAnimationFrame(animateReload);
- }
- else {
- ammo.value = maxAmmo.value;
- isReloading.value = false;
- reloadProgress.value = 0;
- }
- };
- requestAnimationFrame(animateReload);
-};
-const startGame = () => {
- gameStarted.value = true;
- isPaused.value = false;
- resetGameState();
-};
-const togglePause = () => {
- isPaused.value = !isPaused.value;
-};
-const resetGameState = () => {
- score.value = 0;
- hits.value = 0;
- shots.value = 0;
- level.value = 1;
- ammo.value = maxAmmo.value;
- targetSpeed.value = 2.5;
- targetX.value = 200;
- direction.value = 1;
- lastTime = 0;
- bulletHoles.splice(0, bulletHoles.length);
-};
-const resetGame = () => {
- gameStarted.value = false;
- isPaused.value = false;
- resetGameState();
-};
-const handleKeydown = (e) => {
- if (e.key === 'r' || e.key === 'R') {
- reload();
- }
- if (e.key === 'Escape') {
- if (gameStarted.value)
- togglePause();
- }
-};
+<script setup>
+import { computed } from 'vue'
+import { useGameStore } from './game/store.js'
+import { WEAPONS, SCENES, MOVEMENT_PATTERNS, GAME_MODES } from './game/config.js'
+
+const {
+  state: s, weapon, scene, mode, pattern,
+  accuracy, maxAmmo, gunX, gunY, gunAngle,
+  totalSwayX, totalSwayY, leadOffsets,
+  startGame, togglePause, startReload,
+  onMouseMove, onMouseDown, onMouseUp,
+  updateContainerSize, goToMenu,
+  selectWeapon, selectScene, selectMode, selectPattern,
+  startGameLoop, stopGameLoop,
+  handleKeydown, handleKeyup
+} = useGameStore()
+
+const weapons = Object.values(WEAPONS)
+const scenes = Object.values(SCENES)
+const patterns = Object.values(MOVEMENT_PATTERNS)
+const gameModes = Object.values(GAME_MODES)
+
+const bgStyle = computed(() => ({
+  background: scene.value?.bgGradient || ''
+}))
+const skyStyle = computed(() => ({
+  background: scene.value?.skyGradient || ''
+}))
+const groundStyle = computed(() => ({
+  background: scene.value?.groundGradient || ''
+}))
+
+const crosshairCircleStyle = computed(() => {
+  const breathScale = 1 + (1 - s.breathSteadiness) * 0.8
+  return { transform: 'translate(-50%,-50%) scale(' + breathScale + ')' }
+})
+
+const breathBarColor = computed(() => {
+  if (s.fatigueLevel > 0.5) return '#ff4757'
+  if (s.breathSteadiness > 0.5) return '#2ed573'
+  return '#4ecdc4'
+})
+
+const leadStyle = computed(() => {
+  if (!s.targets.length) return { display: 'none' }
+  const t = s.targets[0]
+  const offset = leadOffsets.value[0] || 0
+  const dist = Math.abs(s.crosshairX - t.x)
+  if (dist > 500) return { display: 'none' }
+  return { transform: `translate(${offset}px, -100px)` }
+})
+
+function targetSizeStyle(t) {
+  const scale = t.radius / 70
+  return { transform: `translate(-50%,-50%) scale(${scale})` }
+}
+
+function patternColor(p) {
+  return MOVEMENT_PATTERNS[p]?.color || '#4ecdc4'
+}
+
+function patternIcon(p) {
+  return MOVEMENT_PATTERNS[p]?.icon || '↔'
+}
+
+function trajectoryStyle(t, idx) {
+  const offset = leadOffsets.value[idx] || 0
+  return {
+    width: Math.abs(offset) + 'px',
+    left: offset > 0 ? '50%' : (50 + offset / t.radius * 50) + '%',
+    background: `linear-gradient(90deg, transparent, ${patternColor(t.pattern)}60)`
+  }
+}
+
+import { onMounted, onUnmounted } from 'vue'
+
 onMounted(() => {
- updateContainerSize();
- window.addEventListener('resize', updateContainerSize);
- window.addEventListener('keydown', handleKeydown);
- animationId = requestAnimationFrame(gameLoop);
-});
+  const el = document.querySelector('.play-screen')
+  if (el) updateContainerSize(el)
+  window.addEventListener('resize', () => {
+    const el = document.querySelector('.play-screen')
+    if (el) updateContainerSize(el)
+  })
+  window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('keyup', handleKeyup)
+  startGameLoop()
+})
+
 onUnmounted(() => {
- window.removeEventListener('resize', updateContainerSize);
- window.removeEventListener('keydown', handleKeydown);
- if (animationId)
- cancelAnimationFrame(animationId);
-});
+  window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('keyup', handleKeyup)
+  stopGameLoop()
+})
 </script>
