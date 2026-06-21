@@ -1,6 +1,6 @@
 import { reactive, computed, ref } from 'vue'
 import { WEAPONS, SCENES, MOVEMENT_PATTERNS, AI_PROFILES, AI_NAMES, GAME_MODES, RING_THRESHOLDS, BREATHING_CONFIG } from './config.js'
-import { calculateBreathingOffset, calculateSwayOffset, calculateBulletDeviation, calculateLeadOffset } from './physics.js'
+import { calculateBreathingOffset, calculateSwayOffset, calculateBulletDeviation, calculateLeadOffset, calculatePelletOffset } from './physics.js'
 import { createAIPlayer, updateAI, resetAI } from './ai.js'
 import { createMatch, updateMatch, endMatch } from './online.js'
 
@@ -126,6 +126,7 @@ function createTarget(id, overrides = {}) {
     flashTimer: 0,
     flashNextMove: 2500 + Math.random() * 1500,
     varPhase: Math.random() * Math.PI * 2,
+    currentSpeed: speed,
     ...overrides
   }
 }
@@ -167,12 +168,14 @@ function updateTargetMovement(target, delta, time) {
 
   switch (target.pattern) {
     case 'constant':
+      target.currentSpeed = speed
       target.x += speed * target.direction * delta
       break
 
     case 'variable':
       target.varPhase += delta * 0.03
       const speedMod = 0.4 + 0.6 * Math.abs(Math.sin(target.varPhase))
+      target.currentSpeed = speed * speedMod
       target.x += speed * target.direction * speedMod * delta
       break
 
@@ -188,6 +191,7 @@ function updateTargetMovement(target, delta, time) {
         target.flashNextMove = 1800 + Math.random() * 1200
         return
       }
+      target.currentSpeed = speed * 0.3
       target.x += speed * 0.3 * target.direction * delta
       break
 
@@ -199,6 +203,7 @@ function updateTargetMovement(target, delta, time) {
         target.zigzagNextChange = 800 + Math.random() * 2000
         target.speed = target.baseSpeed * (0.7 + Math.random() * 0.6)
       }
+      target.currentSpeed = target.speed
       target.x += target.speed * target.direction * delta
       break
   }
@@ -214,11 +219,16 @@ function updateTargetMovement(target, delta, time) {
   target.y = target.trackY + Math.sin(time / 500 + target.id * 1.5) * 6
 }
 
-function checkHit(shootX, shootY) {
+function checkHit(shootX, shootY, pelletIndex = 0, totalPellets = 1, pelletSpread = 0) {
   const weaponData = weapon.value
   const deviation = calculateBulletDeviation(weaponData, totalSwayX.value, totalSwayY.value)
-  const actualX = shootX + deviation.x
-  const actualY = shootY + deviation.y
+
+  const pelletOffset = totalPellets > 1
+    ? calculatePelletOffset(pelletIndex, totalPellets, pelletSpread)
+    : { x: 0, y: 0 }
+
+  const actualX = shootX + deviation.x + state.windOffset + pelletOffset.x
+  const actualY = shootY + deviation.y + pelletOffset.y
 
   let bestRing = 0
   let bestTarget = null
@@ -231,7 +241,7 @@ function checkHit(shootX, shootY) {
     const dy = actualY - gunY.value
     const bulletDist = Math.sqrt(dx * dx + dy * dy)
     const flyTime = bulletDist / weaponData.bulletSpeed
-    const predictedX = t.x + t.speed * 60 * flyTime * t.direction
+    const predictedX = t.x + (t.currentSpeed || t.speed) * 60 * flyTime * t.direction
     const predictedY = t.y
 
     const hitDx = actualX - predictedX
@@ -252,9 +262,13 @@ function checkHit(shootX, shootY) {
   const hitRing = bestRing
 
   if (hitRing > 0 && bestTarget) {
-    state.hits++
+    if (totalPellets <= 1) {
+      state.hits++
+    }
     const pts = hitRing * weaponData.damage
-    state.score += pts
+    if (totalPellets <= 1) {
+      state.score += pts
+    }
     bestTarget.isHit = true
     bestTarget.hitFlash = 1
     setTimeout(() => {
@@ -265,12 +279,14 @@ function checkHit(shootX, shootY) {
     const ringInfo = RING_THRESHOLDS.find(r => r.ring === hitRing)
     addHitPopup(actualX, actualY, ringInfo)
 
-    if (state.hits > 0 && state.hits % 5 === 0) {
+    if (totalPellets <= 1 && state.hits > 0 && state.hits % 5 === 0) {
       levelUp()
     }
   }
 
   addBulletHole(actualX, actualY, hitRing)
+
+  return { ring: hitRing, actualX, actualY }
 }
 
 function addHitPopup(x, y, ringInfo) {
@@ -344,7 +360,31 @@ function fire() {
     state.isShooting = false
     state.showMuzzleFlash = false
   }, 80)
-  checkHit(state.crosshairX, state.crosshairY)
+
+  const weaponData = weapon.value
+  const pellets = weapon.value.pellets || 1
+  const pelletSpread = 28
+
+  if (pellets === 1) {
+    checkHit(state.crosshairX, state.crosshairY, 0, 1, 0)
+  } else {
+    let hitCount = 0
+    let totalScore = 0
+    for (let i = 0; i < pellets; i++) {
+      const result = checkHit(state.crosshairX, state.crosshairY, i, pellets, pelletSpread)
+      if (result.ring > 0) {
+        hitCount++
+        totalScore += result.ring * weaponData.damage
+      }
+    }
+    if (hitCount > 0) {
+      state.hits++
+      state.score += totalScore
+      if (state.hits > 0 && state.hits % 5 === 0) {
+        levelUp()
+      }
+    }
+  }
 }
 
 function startAutoFire() {

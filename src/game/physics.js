@@ -1,4 +1,4 @@
-import { BREATHING_CONFIG } from './config.js'
+﻿import { BREATHING_CONFIG } from './config.js'
 
 export function calculateBreathingOffset(time, isHoldingBreath, breathHoldStart) {
   const { cycleDuration, swayAmplitude, holdBreathMax, fatigueThreshold, fatigueMultiplier } = BREATHING_CONFIG
@@ -72,5 +72,19 @@ export function calculateLeadOffset(target, gunX, gunY, bulletSpeed) {
   const dy = target.y - gunY
   const distance = Math.sqrt(dx * dx + dy * dy)
   const flyTime = distance / bulletSpeed
-  return target.speed * 60 * flyTime * target.direction
+  const speed = (target.currentSpeed !== undefined) ? target.currentSpeed : target.speed
+  return speed * 60 * flyTime * target.direction
+}
+
+export function calculatePelletOffset(pelletIndex, totalPellets, spreadDeg) {
+  if (totalPellets <= 1) return { x: 0, y: 0 }
+  const half = (totalPellets - 1) / 2
+  const step = spreadDeg / (totalPellets - 1)
+  const deg = (pelletIndex - half) * step
+  const rad = deg * (Math.PI / 180)
+  const dist = 24 + totalPellets * 2.5
+  return {
+    x: Math.sin(rad) * dist,
+    y: (1 - Math.cos(rad)) * dist * 0.35
+  }
 }
